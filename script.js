@@ -347,51 +347,7 @@ function handleColorHexInput(rawVal) {
     });
 })();
 
-function buildGarageUI() {
-    const acc = RS.state.activeAccount, cust = acc ? acc.custom : DEFAULT_VEHICLE_CUST;
-    const nb = document.getElementById('garageNitroPreviewBtn');
-    if (nb) { nb.innerText = ui.garageNitroPreviewOn ? '🔥 Nitro: ON' : '🔥 Nitro: OFF'; nb.className = ui.garageNitroPreviewOn ? 'btn btn-xs btn-amber' : 'btn btn-xs'; }
-    ui.activeChannelHsl = hexToHsl(cust[ui.activeGarageChannel] || DEFAULT_VEHICLE_CUST[ui.activeGarageChannel]);
-    syncGarageColorStudioUI(true);
-
-    const fxGrid = document.getElementById('fxAnimSelectorGrid');
-    if (fxGrid) {
-        const activeFx = cust.fxAnim || 'hyper_warp';
-        fxGrid.innerHTML = VEHICLE_FX_ANIMS.map(fx => {
-            const unl = RS.cloud.hasFxAnimUnlocked(acc, fx.id);
-            const reqSkin = FX_ANIM_TO_SKIN[fx.id];
-            const queued = reqSkin ? RS.cloud.getQueuedClaimedSkin(acc, reqSkin) : null;
-            const eq = activeFx === fx.id;
-            const statusLbl = RS.cloud.getFxAnimStatusLabel(acc, fx.id);
-            const tierBadge = fx.tier === 'rank1' ? '<span class="badge badge-cyan mono" style="font-size:8px;">SEASON #1</span>'
-                : (fx.tier === 'top5' ? '<span class="badge badge-amber mono" style="font-size:8px;">TOP 5</span>' : '');
-            if (!unl) {
-                const icon = queued ? '⏳' : '🔒';
-                const statusCol = queued ? '#7dd3fc' : '#fcd34d';
-                return `<div class="recessed-well ${fx.cardClass}" style="padding:8px 10px;opacity:${queued ? '0.82' : '0.56'};"><div class="row-between"><span class="mono" style="font-size:10.5px;font-weight:700;color:#cbd5e1;">${icon} ${fx.name}</span>${tierBadge}</div><div style="font-size:9.5px;color:var(--text-muted);margin-top:3px;line-height:1.35;">${fx.desc}</div><div class="mono" style="font-size:8.5px;color:${statusCol};margin-top:4px;">${statusLbl}</div></div>`;
-            }
-            return `<button type="button" class="recessed-well ${fx.cardClass}" style="padding:8px 10px;text-align:left;cursor:pointer;border-width:${eq ? '1.8px' : '1px'};box-shadow:${eq ? '0 0 0 1px rgba(56,189,248,0.65)' : 'none'};" onclick="selectFxAnim('${fx.id}')"><div class="row-between"><strong style="font-size:11px;color:#fff;">${fx.name}</strong><div class="row" style="gap:4px;">${tierBadge}${eq ? '<span class="badge badge-emerald mono" style="font-size:8px;">ACTIVE</span>' : ''}</div></div><div style="font-size:9.5px;color:#cbd5e1;margin-top:3px;line-height:1.35;">${fx.desc}</div><div class="mono" style="font-size:8.5px;color:#34d399;margin-top:4px;">${statusLbl}</div></button>`;
-        }).join('');
-    }
-
-    const grid = document.getElementById('nitroSkinSelectorGrid');
-    if (grid) {
-        grid.innerHTML = SEASON_FX_SKINS.map(sk => {
-            const unl = RS.cloud.hasNitroSkinUnlocked(acc, sk.id);
-            const queued = RS.cloud.getQueuedClaimedSkin(acc, sk.id);
-            const eq = (cust.nitroSkin || 'standard') === sk.id;
-            const statusLbl = RS.cloud.getSkinStatusLabel(acc, sk.id);
-            const tierBadge = sk.tier === 'rank1' ? '<span class="badge badge-cyan mono" style="font-size:8px;">SEASON #1</span>' : (sk.tier === 'top5' ? '<span class="badge badge-amber mono" style="font-size:8px;">TOP 5</span>' : '');
-            if (!unl) {
-                const icon = queued ? '⏳' : '🔒';
-                const statusCol = queued ? '#7dd3fc' : '#fcd34d';
-                return `<div class="recessed-well ${sk.cardClass}" style="padding:8px 10px;opacity:${queued ? '0.82' : '0.56'};"><div class="row-between"><span class="mono" style="font-size:10.5px;font-weight:700;color:#cbd5e1;">${icon} ${sk.name}</span>${tierBadge}</div><div style="font-size:9.5px;color:var(--text-muted);margin-top:3px;line-height:1.35;">${sk.desc}</div><div class="mono" style="font-size:8.5px;color:${statusCol};margin-top:4px;">${statusLbl}</div></div>`;
-            }
-            return `<button type="button" class="recessed-well ${sk.cardClass}" style="padding:8px 10px;text-align:left;cursor:pointer;border-width:${eq ? '1.8px' : '1px'};box-shadow:${eq ? '0 0 0 1px rgba(56,189,248,0.6)' : 'none'};" onclick="selectNitroSkin('${sk.id}')"><div class="row-between"><strong style="font-size:11px;color:#fff;">${sk.name}</strong><div class="row" style="gap:4px;">${tierBadge}${eq ? '<span class="badge badge-sky mono" style="font-size:8px;">ON</span>' : ''}</div></div><div style="font-size:9.5px;color:#cbd5e1;margin-top:3px;line-height:1.35;">${sk.desc}</div><div class="mono" style="font-size:8.5px;color:#34d399;margin-top:4px;">${statusLbl}</div></button>`;
-        }).join('');
-    }
-    setTextCached('nitroSkinAccessHint', acc && acc.isDev ? 'Dev Sandbox' : 'Season #1 & Top 5 Rewards');
-}
+buildGarageUI()
 
 function applyGaragePreset(k) {
     if (!RS.state.activeAccount || !GARAGE_PRESETS[k]) return;
@@ -414,15 +370,11 @@ function selectFxAnim(id) {
 function selectNitroSkin(id) {
     const acc = RS.state.activeAccount; if (!acc || !RS.cloud.hasNitroSkinUnlocked(acc, id)) return;
     acc.custom.nitroSkin = id;
-    // All-In-One Seasonal Rewards automatically equip their corresponding signature Entry/Death animation!
-    if (SKIN_TO_FX_ANIM[id]) {
-        acc.custom.fxAnim = SKIN_TO_FX_ANIM[id];
-        triggerGarageEntryPreview();
-    }
+    acc.custom.fxAnim = SKIN_TO_FX_ANIM[id] || 'hyper_warp';
     buildGarageUI(); RS.cloud.refreshQuickLoadoutStrip(); commitActiveColorChange(true);
+    triggerGarageEntryPreview();
     const sk = SEASON_FX_SKINS.find(s => s.id === id);
-    if (sk) showToast(SKIN_TO_FX_ANIM[id] ? `Equipped ${sk.name} + Signature Entry/Death FX` : `Equipped ${sk.name}`, 'ok');
-    if (!SKIN_TO_FX_ANIM[id]) RS.audio.playSfx('pickup');
+    if (sk) showToast(`Equipped ${sk.name}`, 'ok');
 }
 
 function resetVehicleCustomization() {
@@ -1758,7 +1710,7 @@ Object.assign(window, {
     toggleLbDevManage: RS.cloud.toggleLbDevManage,
     openSettingsModal, resumeFromSettings, switchSettingsTab,
     setDifficulty, selectManualBiome, toggleAutoBiomeCycle, resetGameSettingsOnly,
-    selectGarageColorChannel, syncGarageColorStudioUI, pickGarageSwatch, handleColorHexInput, applyGaragePreset, selectFxAnim, selectNitroSkin, resetVehicleCustomization,
+    selectGarageColorChannel, syncGarageColorStudioUI, pickGarageSwatch, handleColorHexInput, applyGaragePreset, selectNitroSkin, resetVehicleCustomization,
     toggleGarageNitroPreview, triggerGarageEmpPreview, triggerGarageEntryPreview, triggerGarageDeathPreview,
     selectOstMode, updateVolumeSetting,
     handleCustomSongUpload: RS.audio.handleCustomSongUpload, removeCurrentPilotCustomSong: RS.audio.removeCurrentPilotCustomSong, deleteCustomSongByUid: RS.audio.deleteCustomSongByUid,
