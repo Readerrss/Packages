@@ -243,10 +243,7 @@ function normalizeAccount(acc, uidKey) {
 
     const nitroSkin = SEASON_FX_SKINS.some(s => s.id === cust.nitroSkin) ? cust.nitroSkin : 'standard';
     const localFx = loadAccountFxLocal(uid);
-    const defaultFxForSkin = SKIN_TO_FX_ANIM[nitroSkin] || (isDev ? DEV_DEFAULT_CUST.fxAnim : DEFAULT_VEHICLE_CUST.fxAnim);
-    const resolvedFxAnim = VEHICLE_FX_ANIMS.some(a => a.id === cust.fxAnim)
-        ? cust.fxAnim
-        : ((localFx && VEHICLE_FX_ANIMS.some(a => a.id === localFx.fxAnim)) ? localFx.fxAnim : defaultFxForSkin);
+    const resolvedFxAnim = SKIN_TO_FX_ANIM[nitroSkin] || 'hyper_warp';
     const resolvedFxColor = cust.fxColor
         ? normalizeHexColor(cust.fxColor, DEFAULT_VEHICLE_CUST.fxColor)
         : ((localFx && localFx.fxColor) ? localFx.fxColor : normalizeHexColor(cust.bodySecondary, DEFAULT_VEHICLE_CUST.fxColor));
@@ -635,6 +632,8 @@ function reconcileActiveAccountWithPublicState() {
             if (rank === 1) ensureReward('void_chroma');
         }
     }
+    if (!acc.isDev && !hasNitroSkinUnlocked(acc, acc.custom.nitroSkin)) acc.custom.nitroSkin = 'standard';
+    acc.custom.fxAnim = SKIN_TO_FX_ANIM[acc.custom.nitroSkin] || 'hyper_warp';
 
     if (!acc.isDev && acc.custom.nitroSkin !== 'standard' && !hasNitroSkinUnlocked(acc, acc.custom.nitroSkin)) {
         acc.custom.nitroSkin = 'standard';
