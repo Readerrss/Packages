@@ -16,9 +16,6 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 
 const RS = (window.RS = window.RS || {});
 
-// =========================================================================
-// 1. COLOR MATH UTILITIES (HEX, RGB & HSL)
-// =========================================================================
 function normalizeHexColor(val, fallback = '#38bdf8') {
     let s = String(val || '').trim();
     if (!s.startsWith('#')) s = '#' + s;
@@ -94,23 +91,27 @@ function hslToHex(h, s, l) {
     return `#${to2(rgb.r)}${to2(rgb.g)}${to2(rgb.b)}`;
 }
 
+const alphaColCache = new Map();
 function colorWithAlpha(col, alpha) {
+    const aQ = Math.round(Math.max(0, Math.min(1, Number(alpha) || 0)) * 100) / 100;
+    const key = `${col}|${aQ}`;
+    const hit = alphaColCache.get(key);
+    if (hit) return hit;
     const s = String(col || '#38bdf8').trim();
-    const a = Math.max(0, Math.min(1, Number(alpha) || 0));
+    let res;
     if (s.startsWith('#')) {
         const rgb = hexToRgb(s);
-        return `rgba(${rgb.r},${rgb.g},${rgb.b},${a})`;
-    }
-    if (s.startsWith('hsl(')) return s.replace(/^hsl\(/, 'hsla(').replace(/\)$/, `,${a})`);
-    if (s.startsWith('hsla(')) return s.replace(/,[^,]+\)$/, `,${a})`);
-    if (s.startsWith('rgb(')) return s.replace(/^rgb\(/, 'rgba(').replace(/\)$/, `,${a})`);
-    if (s.startsWith('rgba(')) return s.replace(/,[^,]+\)$/, `,${a})`);
-    return `rgba(56,189,248,${a})`;
+        res = `rgba(${rgb.r},${rgb.g},${rgb.b},${aQ})`;
+    } else if (s.startsWith('hsl(')) res = s.replace(/^hsl\(/, 'hsla(').replace(/\)$/, `,${aQ})`);
+    else if (s.startsWith('hsla(')) res = s.replace(/,[^,]+\)$/, `,${aQ})`);
+    else if (s.startsWith('rgb(')) res = s.replace(/^rgb\(/, 'rgba(').replace(/\)$/, `,${aQ})`);
+    else if (s.startsWith('rgba(')) res = s.replace(/,[^,]+\)$/, `,${aQ})`);
+    else res = `rgba(56,189,248,${aQ})`;
+    if (alphaColCache.size >= 320) alphaColCache.delete(alphaColCache.keys().next().value);
+    alphaColCache.set(key, res);
+    return res;
 }
 
-// =========================================================================
-// 2. CONSTANTS, STORAGE & CONFIG
-// =========================================================================
 const C = {
     FIREBASE_DB_URL: 'https://galaxy-racer-1a578-default-rtdb.asia-southeast1.firebasedatabase.app',
     FB_BASE_URL: 'https://galaxy-racer-1a578-default-rtdb.asia-southeast1.firebasedatabase.app/roadsense_v4',
@@ -140,36 +141,46 @@ const C = {
 };
 
 const SEASON_FX_SKINS = [
-    { id: 'standard',     name: 'Standard Overdrive', desc: 'Custom paint & Warp FX colors with Mach shock-ring afterburner.', tier: 'permanent', allInOne: false, cardClass: '', fxAnimId: 'hyper_warp' },
-    { id: 'void_chroma',  name: 'Void Prismatic FX',  desc: 'Season #1 All-In-One: full-spectrum chroma chassis, rails, EMP, afterburner + Void Singularity Entry & Death.', tier: 'rank1', allInOne: true, cardClass: 'skin-card-void', fxAnimId: 'void_singularity' },
-    { id: 'aether_helix', name: 'Aether Ribbon',      desc: 'Top 5 All-In-One: cryo-aurora chroma body, twin-helix plasma + Aether Ribbon Entry & Death.', tier: 'top5', allInOne: true, cardClass: 'skin-card-aether', fxAnimId: 'aether_aurora' },
-    { id: 'solar_crown',  name: 'Solar Crown',        desc: 'Top 5 All-In-One: molten solar-gold chroma body, shock-diamond flare + Solar Supernova Entry & Death.', tier: 'top5', allInOne: true, cardClass: 'skin-card-solar', fxAnimId: 'solar_supernova' },
-    { id: 'chrono_arc',   name: 'Chrono Arc',         desc: 'Top 5 All-In-One: quantum-emerald chroma body, ion warp rings + Chrono Rift Entry & Death.', tier: 'top5', allInOne: true, cardClass: 'skin-card-chrono', fxAnimId: 'chrono_quantum' }
+    { id: 'standard',     name: '🎨 Standard Overdrive', desc: 'Full 6-channel custom paint & Warp FX color + Hyper-Warp Tunnel Entry/Death FX.', tier: 'permanent', allInOne: false, cardClass: '', fxAnimId: 'hyper_warp' },
+    { id: 'plasma_pulse', name: '⚡ Plasma Pulse',        desc: 'Free All-In-One: Electric cyan-cobalt chroma, ion-arc boost, lightning web EMP & Thunder Rift Entry/Death.', tier: 'free_aio', allInOne: true, cardClass: 'skin-card-plasma', fxAnimId: 'lightning_rift' },
+    { id: 'crimson_nova', name: '🔥 Crimson Nova',        desc: 'Free All-In-One: Molten crimson-amber chroma, meteor-jet boost, magma EMP & Orbital Meteor Entry/Death.', tier: 'free_aio', allInOne: true, cardClass: 'skin-card-crimson', fxAnimId: 'orbital_drop' },
+    { id: 'cyber_matrix', name: '💠 Cyber Matrix',        desc: 'Free All-In-One: Matrix emerald-lime chroma, voxel-scan boost, hex-grid EMP & Cyber-Matrix Entry/Death.', tier: 'free_aio', allInOne: true, cardClass: 'skin-card-matrix', fxAnimId: 'cyber_holo' },
+    { id: 'nebula_drift', name: '🔮 Nebula Drift',        desc: 'Free All-In-One: Ultraviolet-magenta chroma, spiral-vortex boost, gravity EMP & Galaxy Portal Entry/Death.', tier: 'free_aio', allInOne: true, cardClass: 'skin-card-nebula', fxAnimId: 'nebula_portal' },
+    { id: 'void_chroma',  name: '🌌 Void Prismatic FX',   desc: 'Season #1 All-In-One: Full-spectrum rainbow chroma, singularity boost, lens EMP & Mini Black Hole Entry/Death.', tier: 'rank1', allInOne: true, cardClass: 'skin-card-void', fxAnimId: 'void_singularity' },
+    { id: 'aether_helix', name: '❄️ Aether Ribbon',       desc: 'Top 5 All-In-One: Cryo-aurora chroma, double-helix plasma boost, frost-prism EMP & Aurora Curtain Entry/Death.', tier: 'top5', allInOne: true, cardClass: 'skin-card-aether', fxAnimId: 'aether_aurora' },
+    { id: 'solar_crown',  name: '☀️ Solar Crown',         desc: 'Top 5 All-In-One: Molten gold-orange chroma, shock-diamond boost, flare EMP & Solar Supernova Entry/Death.', tier: 'top5', allInOne: true, cardClass: 'skin-card-solar', fxAnimId: 'solar_supernova' },
+    { id: 'chrono_arc',   name: '⏳ Chrono Arc',          desc: 'Top 5 All-In-One: Quantum emerald chroma, warp-ring boost, clockwork EMP & Holographic Clock-Dial Entry/Death.', tier: 'top5', allInOne: true, cardClass: 'skin-card-chrono', fxAnimId: 'chrono_quantum' }
 ];
 const SEASONAL_TOP5_SKIN_CYCLE = ['aether_helix', 'solar_crown', 'chrono_arc'];
 
 const VEHICLE_FX_ANIMS = [
-    { id: 'hyper_warp',       name: '🌌 Hyper-Warp Drop',       desc: 'Wormhole warp-in & hypernova core collapse (uses Warp FX color).', tier: 'permanent', skinId: null, cardClass: '' },
-    { id: 'orbital_drop',     name: '☄️ Orbital Meteor Drop',   desc: 'Sky-to-highway meteor plasma strike & thermal core meltdown.', tier: 'permanent', skinId: null, cardClass: '' },
-    { id: 'cyber_holo',       name: '💠 Cyber-Matrix Scan',     desc: 'Holographic laser voxel assembly & digital glitch disintegration.', tier: 'permanent', skinId: null, cardClass: '' },
-    { id: 'lightning_rift',   name: '⚡ Thunder Rift Strike',   desc: 'Forked sky lightning drop & high-voltage arc-flash detonation.', tier: 'permanent', skinId: null, cardClass: '' },
-    { id: 'void_singularity', name: '🌌 Void Singularity FX',   desc: 'Season #1 All-In-One: Mini black hole portal emergence & event-horizon implosion.', tier: 'rank1', skinId: 'void_chroma', cardClass: 'skin-card-void' },
-    { id: 'aether_aurora',    name: '❄️ Aether Ribbon Surge',   desc: 'Top 5 All-In-One: Double-helix cryo aurora vortex & crystal shatter nova.', tier: 'top5', skinId: 'aether_helix', cardClass: 'skin-card-aether' },
-    { id: 'solar_supernova',  name: '☀️ Solar Crown Supernova', desc: 'Top 5 All-In-One: Blazing solar corona emergence & stellar core flare.', tier: 'top5', skinId: 'solar_crown', cardClass: 'skin-card-solar' },
-    { id: 'chrono_quantum',   name: '⏳ Chrono Warp Rift',      desc: 'Top 5 All-In-One: Triple time-echo phase convergence & temporal fracture.', tier: 'top5', skinId: 'chrono_arc', cardClass: 'skin-card-chrono' }
+    { id: 'hyper_warp',       short: '🌌 Hyper-Warp',    name: '🌌 Hyper-Warp Tunnel',     tier: 'permanent', skinId: null },
+    { id: 'lightning_rift',   short: '⚡ Thunder Rift',  name: '⚡ Thunder Rift Strike',   tier: 'permanent', skinId: null },
+    { id: 'orbital_drop',     short: '☄️ Orbital Drop',  name: '☄️ Orbital Meteor Drop',   tier: 'permanent', skinId: null },
+    { id: 'cyber_holo',       short: '💠 Cyber Scan',    name: '💠 Cyber-Matrix Scan',     tier: 'permanent', skinId: null },
+    { id: 'nebula_portal',    short: '🔮 Galaxy Portal', name: '🔮 Nebula Galaxy Portal',  tier: 'permanent', skinId: null },
+    { id: 'void_singularity', short: '🌌 Void Hole',     name: '🌌 Void Singularity',      tier: 'rank1',     skinId: 'void_chroma' },
+    { id: 'aether_aurora',    short: '❄️ Aurora Veil',   name: '❄️ Aether Aurora Veil',    tier: 'top5',      skinId: 'aether_helix' },
+    { id: 'solar_supernova',  short: '☀️ Supernova',     name: '☀️ Solar Crown Supernova', tier: 'top5',      skinId: 'solar_crown' },
+    { id: 'chrono_quantum',   short: '⏳ Clockwork',     name: '⏳ Chrono Clockwork Rift', tier: 'top5',      skinId: 'chrono_arc' }
 ];
 
 const SKIN_TO_FX_ANIM = {
-    void_chroma: 'void_singularity',
+    standard:     'hyper_warp',
+    plasma_pulse: 'lightning_rift',
+    crimson_nova: 'orbital_drop',
+    cyber_matrix: 'cyber_holo',
+    nebula_drift: 'nebula_portal',
+    void_chroma:  'void_singularity',
     aether_helix: 'aether_aurora',
-    solar_crown: 'solar_supernova',
-    chrono_arc: 'chrono_quantum'
+    solar_crown:  'solar_supernova',
+    chrono_arc:   'chrono_quantum'
 };
-const FX_ANIM_TO_SKIN = {
+const FX_ANIM_TO_SEASON_SKIN = {
     void_singularity: 'void_chroma',
-    aether_aurora: 'aether_helix',
-    solar_supernova: 'solar_crown',
-    chrono_quantum: 'chrono_arc'
+    aether_aurora:    'aether_helix',
+    solar_supernova:  'solar_crown',
+    chrono_quantum:   'chrono_arc'
 };
 
 const BIOME_THEMES = [
@@ -213,7 +224,7 @@ const COLOR_CHANNEL_META = {
     canopyColor:   { label: '🪟 CANOPY GLASS',         swatches: ['#7dd3fc', '#bae6fd', '#c77dff', '#a7f3d0', '#fde68a', '#fda4af', '#e9d5ff', '#000000', '#67e8f9', '#fb7185', '#fef08a', '#ffffff'] },
     empColor:      { label: '⚡ EMP & LANE RAIL',      swatches: ['#38bdf8', '#00f5d4', '#10b981', '#c084fc', '#f59e0b', '#f43f5e', '#ffffff', '#60a5fa', '#2dd4bf', '#a855f7', '#facc15', '#fb7185'] },
     boostColor:    { label: '🔥 NITRO & UNDER-RING',   swatches: ['#fbbf24', '#f97316', '#38bdf8', '#00f5d4', '#10b981', '#f43f5e', '#c084fc', '#ffffff', '#ef4444', '#eab308', '#ec4899', '#22c55e'] },
-    fxColor:       { label: '🌀 ENTRY & DEATH WARP FX', swatches: ['#00f5d4', '#38bdf8', '#f43f5e', '#fbbf24', '#c084fc', '#10b981', '#ff007f', '#f97316', '#22d3ee', '#a3e635', '#818cf8', '#ffffff'] }
+    fxColor:       { label: '🌀 STANDARD WARP FX COLOR', swatches: ['#00f5d4', '#38bdf8', '#f43f5e', '#fbbf24', '#c084fc', '#10b981', '#ff007f', '#f97316', '#22d3ee', '#a3e635', '#818cf8', '#ffffff'] }
 };
 
 const DIFFICULTY_PRESETS = {
@@ -223,7 +234,6 @@ const DIFFICULTY_PRESETS = {
     void:   { label: 'Void Max', speedMul: 1.06, spawnMeters: 19.0, hitboxScale: 0.93, scoreMul: 2.0, nitroRegen: 1.1, empRegen: 0.7, pickupSpacing: 34.0, pickupScale: 0.62 }
 };
 
-// Medium, High & Ultra render razor-sharp native 1080p (locked 1080p max!)
 const GRAPHICS_PRESETS = {
     low:    { title: 'Low',    resScale: 0.75, roadSlices: 18, particles: 0.25, bloom: false, shake: false, transitions: true, scanlines: false, pillars: false, reflections: false, speedLines: false, hudBoxes: true, legacyModels: false },
     medium: { title: 'Medium', resScale: 1.00, roadSlices: 26, particles: 0.65, bloom: true,  shake: true,  transitions: true, scanlines: false, pillars: true,  reflections: false, speedLines: false, hudBoxes: true, legacyModels: false },
@@ -269,12 +279,11 @@ const CLASS_SCALE_STOPPERS = {
     2: { laneFrac: 0.44, zStop: 2.20, unitW: 24 }, 3: { laneFrac: 0.26, zStop: 2.30, unitW: 13 },
     4: { laneFrac: 0.24, zStop: 2.35, unitW: 13 }, 5: { laneFrac: 0.27, zStop: 2.40, unitW: 18 },
     6: { laneFrac: 0.46, zStop: 2.20, unitW: 22 }, 7: { laneFrac: 0.56, zStop: 2.15, unitW: 26 },
-    pickup: { laneFrac: 0.22, zStop: 2.30, unitW: 12 }
+    pickup: { laneFrac: 0.22, zStop: 2.30, unitW: 12 },
+    // Bold stately scale for roadside pedestals — grows smoothly right past your car!
+    prop:   { laneFrac: 0.72, zStop: 2.25, unitW: 24 }
 };
 
-// =========================================================================
-// 3. SAFE STORAGE, PER-ACCOUNT + GLOBAL SETTINGS & IDB UTILITIES
-// =========================================================================
 function toArraySafe(val) {
     if (Array.isArray(val)) return val.filter(Boolean);
     if (val && typeof val === 'object') return Object.values(val).filter(Boolean);
@@ -318,7 +327,7 @@ function openSongsIDB() {
 
 function getSeasonFeaturedSkin(sNum) {
     const id = SEASONAL_TOP5_SKIN_CYCLE[(Math.max(1, sNum) - 1) % SEASONAL_TOP5_SKIN_CYCLE.length];
-    return SEASON_FX_SKINS.find(s => s.id === id) || SEASON_FX_SKINS[2];
+    return SEASON_FX_SKINS.find(s => s.id === id) || SEASON_FX_SKINS[6];
 }
 
 function getSkinChromaPalette(skinId, cust, now) {
@@ -330,8 +339,56 @@ function getSkinChromaPalette(skinId, cust, now) {
             bodyTint: `hsla(${h1.toFixed(1)},95%,54%,0.48)`, bodyMidTint: `hsla(${h3.toFixed(1)},95%,50%,0.38)`,
             canopyTop: `hsl(${h2.toFixed(1)},96%,72%)`, canopyMid: `hsla(${h3.toFixed(1)},85%,24%,0.92)`,
             tailColor: `hsl(${h3.toFixed(1)},100%,62%)`, railColor: `hsl(${h3.toFixed(1)},100%,62%)`, railFill: `hsla(${h3.toFixed(1)},95%,58%,0.15)`,
-            empPrimary: `hsl(${h1.toFixed(1)},100%,60%)`, empSecondary: `hsl(${h2.toFixed(1)},100%,66%)`, empFlash: `hsla(${h2.toFixed(1)},95%,58%,0.30)`,
-            underglow: `hsla(${h1.toFixed(1)},100%,58%,0.46)`, radarDot: `hsl(${h1.toFixed(1)},100%,64%)`
+            empPrimary: `hsl(${h1.toFixed(1)},100%,60%)`, empSecondary: `hsl(${h2.toFixed(1)},100%,66%)`, empFlash: `hsla(${h2.toFixed(1)},95%,58%,0.28)`,
+            underglow: `hsla(${h1.toFixed(1)},100%,58%,0.44)`, radarDot: `hsl(${h1.toFixed(1)},100%,64%)`
+        };
+    }
+    if (skinId === 'plasma_pulse') {
+        const w = Math.sin(now * 0.0036), h1 = 198 + w * 22, h2 = 224 - w * 20;
+        return {
+            isAllInOne: true,
+            primaryGlow: `hsl(${h1.toFixed(1)},100%,62%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,68%)`, tertiaryGlow: '#e0f2fe',
+            bodyTint: `hsla(${h1.toFixed(1)},92%,46%,0.40)`, bodyMidTint: `hsla(${h2.toFixed(1)},86%,38%,0.32)`,
+            canopyTop: `hsl(${h1.toFixed(1)},100%,78%)`, canopyMid: `hsla(${h2.toFixed(1)},80%,18%,0.92)`,
+            tailColor: '#38bdf8', railColor: `hsl(${h1.toFixed(1)},100%,62%)`, railFill: `hsla(${h1.toFixed(1)},95%,56%,0.13)`,
+            empPrimary: `hsl(${h1.toFixed(1)},100%,64%)`, empSecondary: '#ffffff', empFlash: `hsla(${h1.toFixed(1)},95%,60%,0.24)`,
+            underglow: `hsla(${h1.toFixed(1)},100%,58%,0.40)`, radarDot: '#38bdf8'
+        };
+    }
+    if (skinId === 'crimson_nova') {
+        const w = Math.sin(now * 0.0035), h1 = 352 + w * 16, h2 = 24 + (1 - w) * 14;
+        return {
+            isAllInOne: true,
+            primaryGlow: `hsl(${(h1 % 360).toFixed(1)},100%,58%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,58%)`, tertiaryGlow: '#fef08a',
+            bodyTint: `hsla(${(h1 % 360).toFixed(1)},94%,44%,0.42)`, bodyMidTint: `hsla(${h2.toFixed(1)},92%,36%,0.32)`,
+            canopyTop: `hsl(${h2.toFixed(1)},100%,74%)`, canopyMid: `hsla(${(h1 % 360).toFixed(1)},82%,16%,0.92)`,
+            tailColor: '#ff1e42', railColor: `hsl(${(h1 % 360).toFixed(1)},98%,58%)`, railFill: `hsla(${(h1 % 360).toFixed(1)},94%,52%,0.13)`,
+            empPrimary: `hsl(${(h1 % 360).toFixed(1)},100%,58%)`, empSecondary: `hsl(${h2.toFixed(1)},100%,62%)`, empFlash: `hsla(${(h1 % 360).toFixed(1)},96%,52%,0.25)`,
+            underglow: `hsla(${(h1 % 360).toFixed(1)},100%,52%,0.40)`, radarDot: '#f43f5e'
+        };
+    }
+    if (skinId === 'cyber_matrix') {
+        const w = Math.sin(now * 0.0038), h1 = 138 + w * 18, h2 = 160 - w * 18;
+        return {
+            isAllInOne: true,
+            primaryGlow: `hsl(${h1.toFixed(1)},96%,54%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,62%)`, tertiaryGlow: '#dcfce7',
+            bodyTint: `hsla(${h1.toFixed(1)},90%,38%,0.42)`, bodyMidTint: `hsla(${h2.toFixed(1)},86%,28%,0.32)`,
+            canopyTop: `hsl(${h2.toFixed(1)},100%,74%)`, canopyMid: `hsla(${h1.toFixed(1)},82%,14%,0.92)`,
+            tailColor: '#4ade80', railColor: `hsl(${h1.toFixed(1)},96%,54%)`, railFill: `hsla(${h1.toFixed(1)},92%,48%,0.13)`,
+            empPrimary: `hsl(${h1.toFixed(1)},100%,55%)`, empSecondary: '#bbf7d0', empFlash: `hsla(${h1.toFixed(1)},95%,50%,0.24)`,
+            underglow: `hsla(${h1.toFixed(1)},96%,50%,0.40)`, radarDot: '#22c55e'
+        };
+    }
+    if (skinId === 'nebula_drift') {
+        const w = Math.sin(now * 0.0032), h1 = 278 + w * 26, h2 = 324 - w * 24;
+        return {
+            isAllInOne: true,
+            primaryGlow: `hsl(${h1.toFixed(1)},96%,64%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,64%)`, tertiaryGlow: '#f5d0fe',
+            bodyTint: `hsla(${h1.toFixed(1)},88%,46%,0.42)`, bodyMidTint: `hsla(${h2.toFixed(1)},86%,40%,0.32)`,
+            canopyTop: `hsl(${h2.toFixed(1)},100%,78%)`, canopyMid: `hsla(${h1.toFixed(1)},78%,18%,0.92)`,
+            tailColor: `hsl(${h2.toFixed(1)},100%,64%)`, railColor: `hsl(${h1.toFixed(1)},96%,64%)`, railFill: `hsla(${h1.toFixed(1)},92%,58%,0.14)`,
+            empPrimary: `hsl(${h1.toFixed(1)},100%,64%)`, empSecondary: `hsl(${h2.toFixed(1)},100%,68%)`, empFlash: `hsla(${h2.toFixed(1)},95%,58%,0.25)`,
+            underglow: `hsla(${h1.toFixed(1)},96%,58%,0.40)`, radarDot: '#c084fc'
         };
     }
     if (skinId === 'aether_helix') {
@@ -362,11 +419,11 @@ function getSkinChromaPalette(skinId, cust, now) {
         const w = Math.sin(now * 0.0038), h1 = 152 + w * 24, h2 = 172 - w * 26;
         return {
             isAllInOne: true,
-            primaryGlow: `hsl(${h1.toFixed(1)},96%,54%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,64%)`, tertiaryGlow: '#d1fae5',
+            primaryGlow: `hsl(${h1.toFixed(1)},96%,54%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,64%)`, tertiaryGlow: '#fef08a',
             bodyTint: `hsla(${h1.toFixed(1)},92%,42%,0.40)`, bodyMidTint: `hsla(${h2.toFixed(1)},88%,38%,0.30)`,
             canopyTop: `hsl(${h2.toFixed(1)},100%,74%)`, canopyMid: `hsla(${h1.toFixed(1)},78%,16%,0.92)`,
             tailColor: `hsl(${h1.toFixed(1)},100%,56%)`, railColor: `hsl(${h1.toFixed(1)},96%,54%)`, railFill: `hsla(${h1.toFixed(1)},94%,50%,0.13)`,
-            empPrimary: `hsl(${h1.toFixed(1)},98%,55%)`, empSecondary: `hsl(${h2.toFixed(1)},100%,68%)`, empFlash: `hsla(${h1.toFixed(1)},95%,52%,0.25)`,
+            empPrimary: `hsl(${h1.toFixed(1)},98%,55%)`, empSecondary: '#fde047', empFlash: `hsla(${h1.toFixed(1)},95%,52%,0.25)`,
             underglow: `hsla(${h1.toFixed(1)},95%,52%,0.40)`, radarDot: `hsl(${h1.toFixed(1)},100%,60%)`
         };
     }
@@ -402,13 +459,7 @@ function getFxAnimPalette(animId, cust, now) {
     const pri = hsl.l < 22 ? hslToHex(hsl.h, brightSat, 52) : baseHex;
     const sec = hslToHex((hsl.h + 42) % 360, Math.min(100, brightSat + 8), Math.max(54, Math.min(72, hsl.l + 10)));
     const tert = hslToHex((hsl.h + 320) % 360, Math.min(100, brightSat), Math.max(60, Math.min(82, hsl.l + 18)));
-    return {
-        isChroma: false,
-        primary: pri,
-        secondary: sec,
-        tertiary: tert,
-        core: '#ffffff'
-    };
+    return { isChroma: false, primary: pri, secondary: sec, tertiary: tert, core: '#ffffff' };
 }
 
 function getDefaultGlobalSettings() {
@@ -487,7 +538,6 @@ function sanitizeGlobalSettings(raw, isDev = false) {
         graphics: {
             preset,
             filter: VALID_FILTERS.has(rg.filter) ? rg.filter : def.graphics.filter,
-            // Strictly locked to 1080p max (0.60 = 648p .. 1.00 = 1080p)
             resScale: clampNum(rg.resScale, 0.6, 1.0, def.graphics.resScale, 2),
             roadSlices: clampNum(rg.roadSlices, 16, 48, def.graphics.roadSlices, 0),
             particles: clampNum(rg.particles, 0, 1.5, def.graphics.particles, 2),
@@ -553,7 +603,6 @@ function saveGlobalSettings(syncCloud = true) {
     const isDev = Boolean(acc && acc.isDev);
     const clean = sanitizeGlobalSettings({ ...RS.state.globalSettings, updatedAt: Date.now() }, isDev);
     RS.state.globalSettings = clean;
-    // Always mirror into global device config so all settings work consistently globally
     lsSet(C.LS_DEVICE_CFG, JSON.stringify(sanitizeGlobalSettings(clean, false)));
     if (acc && acc.uid) {
         acc.settings = clean;
@@ -564,9 +613,6 @@ function saveGlobalSettings(syncCloud = true) {
     }
 }
 
-// =========================================================================
-// 4. SHARED RUNTIME STATE & CANVAS REFERENCES
-// =========================================================================
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d', { alpha: false, desynchronized: false });
 const radarCanvas = document.getElementById('miniRadarCanvas');
@@ -697,9 +743,6 @@ function detectDeviceHardware() {
     if (ch) ch.innerText = RS.state.ui.isMobileHardware ? '📲 MOBILE CONTROLS' : '⌨️ KEYBOARD CONTROLS';
 }
 
-// =========================================================================
-// 5. EPOCH & ASPECT-BALANCED UNIFIED 3D PROJECTION MATH (PC & MOBILE PARITY)
-// =========================================================================
 function getDistanceForEpoch(ep) {
     const e = Math.max(1, Math.floor(ep));
     return e <= 250 ? (e - 1) * 70 : 249 * 70 + C.EPOCH_250_LENGTH_M + (e - 251) * 70;
@@ -716,10 +759,15 @@ function getEpochProgressRatio(distM) {
     if (distM < e) return (distM - s) / C.EPOCH_250_LENGTH_M;
     return ((distM - e) % 70) / 70;
 }
+
+let cachedFocalW = 0, cachedFocalH = 0, cachedFocalVal = 576;
 function getPerspectiveFocal(W, H) {
+    if (W === cachedFocalW && H === cachedFocalH) return cachedFocalVal;
+    cachedFocalW = W; cachedFocalH = H;
     const aspect = Math.max(0.75, Math.min(2.6, W / Math.max(1, H)));
     const factor = Math.max(0.64, Math.min(0.89, 0.80 * Math.pow(aspect / (16 / 9), 0.36)));
-    return H * factor;
+    cachedFocalVal = H * factor;
+    return cachedFocalVal;
 }
 function projectX(laneOffset, zSafe, W, H, roadCurve = 0) {
     const scale = getPerspectiveFocal(W, H) / zSafe, zNorm = zSafe * 0.0181818;
@@ -740,7 +788,7 @@ RS.C = C;
 RS.SEASON_FX_SKINS = SEASON_FX_SKINS;
 RS.VEHICLE_FX_ANIMS = VEHICLE_FX_ANIMS;
 RS.SKIN_TO_FX_ANIM = SKIN_TO_FX_ANIM;
-RS.FX_ANIM_TO_SKIN = FX_ANIM_TO_SKIN;
+RS.FX_ANIM_TO_SKIN = FX_ANIM_TO_SEASON_SKIN;
 RS.BIOME_THEMES = BIOME_THEMES;
 RS.DEFAULT_VEHICLE_CUST = DEFAULT_VEHICLE_CUST;
 RS.DEV_DEFAULT_CUST = DEV_DEFAULT_CUST;
@@ -772,9 +820,9 @@ RS.state = {
         armor: 100, nitroFuel: 100, empCharge: 100, distanceM: 0, speedMps: 25,
         targetLane: 0, egoLaneX: 0, egoRoll: 0, boosting: false, braking: false,
         slowMoTimer: 0, invulnTimer: 0, hitFlashTimer: 0, launchGraceTimer: 0,
-        entryTimer: 0, entryDuration: 1.35, deathTimer: 0, deathDuration: 1.45, deathLaneX: 0,
+        entryTimer: 0, entryDuration: 1.85, deathTimer: 0, deathDuration: 1.95, deathLaneX: 0,
         pbStartBest: 0, pbBeatNotified: false,
-        empWaveRadius: 0, empFlashAlpha: 0, screenShake: 0,
+        empTimer: 0, empDuration: 1.15, empFlashAlpha: 0, screenShake: 0,
         ep250WarnTriggered: false, ep250WarnTimer: 0,
         viewW: 1280, viewH: 720, cssW: 1280, cssH: 720, scaleX: 1, scaleY: 1,
         hazards: [], pickups: [], FloatingTexts: [], empFX: [], stars: initialStars,
@@ -800,8 +848,8 @@ RS.state = {
         isBootSplashDismissed: false, hasTrustedGesture: false, isPortalExiting: false,
         mainMenuSplashGuardUntil: 0, currentSettingsTab: 'game',
         lbDevManageMode: false, devGodModeActive: false, awaitingRebindAction: null,
-        garageNitroPreviewOn: true, garageEmpPreviewRadius: 0, garageEmpFlashAlpha: 0, garageShake: 0,
-        garageFxMode: '', garageFxTimer: 0, garageFxDuration: 1.35,
+        garageNitroPreviewOn: true, garageEmpTimer: 0, garageEmpDuration: 1.15, garageEmpFlashAlpha: 0, garageShake: 0,
+        garageFxMode: '', garageFxTimer: 0, garageFxDuration: 1.85,
         activeGarageChannel: 'bodyPrimary',
         activeChannelHsl: hexToHsl(DEFAULT_VEHICLE_CUST.bodyPrimary),
         inboxTab: 'new', showNewUidBanner: false, menuCruiseDist: 0,
