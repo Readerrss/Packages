@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>RoadSense: Overdrive</title>
+<meta name="theme-color" content="#05070b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RoadSense">
+<link rel="manifest" href="./manifest.json?v=4">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="preconnect" href="https://galaxy-racer-1a578-default-rtdb.asia-southeast1.firebasedatabase.app" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=21">
+<script src="rs-core.js?v=21" defer></script>
+<script src="rs-audio.js?v=21" defer></script>
+<script src="rs-cloud.js?v=21" defer></script>
+<script src="rs-biomes.js?v=21" defer></script>
+<script src="rs-render.js?v=21" defer></script>
+<script src="script.js?v=21" defer></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {}));
+}
+</script>
+</head>
+<body class="is-pc">
+<div id="gameViewportWrapper">
+    <canvas id="gameCanvas" class="filter-standard"></canvas>
+    <div id="atmosphereOverlay"></div>
+    <div id="toastContainer"></div>
+
+    <!-- Epoch 250 Alerts -->
+    <div id="epoch250Alert">
+        <div class="holo-top-klaxon">
+            <div class="mono alert-kicker">⚠️ ANOMALY // SINGULARITY BREACH</div>
+            <div class="title-cinzel alert-title">EPOCH 250 INBOUND</div>
+            <div class="mono alert-sub">VOID MAX &bull; 800M HORIZON</div>
+        </div>
+    </div>
+    <div id="singularityBanner" class="hud-collapsible">
+        <div id="singularityDistText" class="singularity-pill mono">🌌 EPOCH 250 SINGULARITY &mdash; 800M REMAINING</div>
+    </div>
+
+    <!-- Boot Splash -->
+    <div id="bootSplashModal" class="modal-backdrop boot-backdrop" style="display:flex;z-index:95;">
+        <div class="hardware-panel modal-card boot-card">
+            <div class="row-center"><span class="badge badge-emerald mono">⚡ ONLINE</span></div>
+            <h1 class="title-cinzel boot-title">ROADSENSE: OVERDRIVE</h1>
+            <p class="mono boot-hint">NEURAL HIGHWAY RACER</p>
+            <button type="button" id="bootEnterBtn" class="btn btn-launch boot-enter-btn">▶ ENTER</button>
+        </div>
+    </div>
+
+    <!-- Clean Non-Destructive Session Closed Overlay -->
+    <div id="sessionClosedModal" class="modal-backdrop boot-backdrop" style="display:none;z-index:130;">
+        <div class="hardware-panel modal-card boot-card">
+            <div class="row-center"><span class="badge mono">✖️ SESSION CLOSED</span></div>
+            <h1 class="title-cinzel boot-title">ROADSENSE: OVERDRIVE</h1>
+            <p class="mono" style="font-size:10.5px;color:var(--text-muted);">Audio, graphics &amp; sync stopped cleanly.</p>
+            <button type="button" id="sessionReopenBtn" class="btn btn-launch boot-enter-btn" onclick="reopenGamePortal()">↻ REOPEN GAME</button>
+        </div>
+    </div>
+
+    <!-- FULL-SCREEN MAIN MENU -->
+    <div id="startModal" class="modal-backdrop menu-fullscreen-backdrop" style="z-index:50;">
+        <div class="hardware-panel menu-shell">
+            <div class="modal-header menu-top-bar">
+                <div class="row" style="min-width:0;">
+                    <span class="status-dot-live"></span>
+                    <h1 class="title-cinzel truncate menu-brand-title">ROADSENSE: OVERDRIVE</h1>
+                </div>
+                <div class="row-wrap" style="flex-shrink:0;justify-content:flex-end;">
+                    <span id="rtSyncStatusBadge" class="badge badge-amber mono">🟡 SYNC</span>
+                    <span id="menuSeasonPill" class="badge badge-amber mono">🏆 S1 &bull; 3d 00h</span>
+                </div>
+            </div>
+
+            <div class="menu-content modal-scroll">
+                <div class="menu-grid">
+                    <!-- LEFT COLUMN: ACCOUNT / AUTH -->
+                    <div class="menu-col stack-sm">
+                        <div id="menuAccountActiveCard" class="recessed-well hidden menu-card-pad">
+                            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
+                                <div class="row" style="min-width:0;flex:1 1 180px;">
+                                    <span id="menuPilotColorDot" class="pilot-dot-lg"></span>
+                                    <div style="min-width:0;flex:1;">
+                                        <div class="row-wrap" style="gap:6px;">
+                                            <strong id="menuPilotName" class="truncate pilot-name-lg">Pilot</strong>
+                                            <button type="button" id="menuPilotTagRevealBtn" class="reveal-pill" onclick="toggleRevealField('menuTag')">#•••• 👁</button>
+                                            <span id="menuPilotRoleBadge" class="badge hidden mono"></span>
+                                        </div>
+                                        <div class="row-wrap" style="margin-top:5px;gap:6px;">
+                                            <button type="button" id="menuPilotUidRevealBtn" class="reveal-pill" onclick="toggleRevealField('menuUid')">UID: •••• •••• •••• ••••• 👁</button>
+                                            <button type="button" id="menuCopyUidBtn" class="btn btn-xs btn-emerald hidden" onclick="copyCurrentAccountUid('menuCopyUidBtn')">📋 Copy</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row-wrap">
+                                    <button type="button" class="btn btn-xs" onclick="openSettingsModal('profile')">👤 Profile</button>
+                                    <button type="button" class="btn btn-xs btn-danger" onclick="logoutActiveAccount()">⏻ Logout</button>
+                                </div>
+                            </div>
+
+                            <div id="menuNewUidBanner" class="recessed-well hidden new-uid-banner">
+                                <div class="mono" style="font-size:9.5px;color:#6ee7b7;line-height:1.35;">
+                                    🔑 <strong>Save your 17-digit UID</strong> &mdash; it's your only login key.
+                                </div>
+                                <div class="row" style="gap:5px;flex-shrink:0;">
+                                    <button type="button" id="menuNewUidCopyBtn" class="btn btn-xs btn-emerald active" onclick="copyCurrentAccountUid('menuNewUidCopyBtn')">📋 Copy</button>
+                                    <button type="button" class="btn btn-xs" onclick="dismissNewUidBanner()">✓ Done</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="menuPrevAccountCard" class="recessed-well hidden menu-card-pad prev-acc-card">
+                            <div class="mono prev-acc-label">🕒 PREVIOUS PILOT</div>
+                            <div class="row-wrap" style="gap:6px;">
+                                <span id="prevPilotColorDot" class="pilot-dot-md"></span>
+                                <strong id="prevPilotName" class="truncate pilot-name-lg">Pilot</strong>
+                                <button type="button" id="prevPilotTagRevealBtn" class="reveal-pill" onclick="toggleRevealField('prevTag')">#•••• 👁</button>
+                            </div>
+                            <div class="row-wrap" style="margin-top:6px;gap:6px;">
+                                <button type="button" id="prevPilotUidRevealBtn" class="reveal-pill" onclick="toggleRevealField('prevUid')">UID: •••• •••• •••• ••••• 👁</button>
+                                <button type="button" id="prevCopyUidBtn" class="btn btn-xs btn-emerald hidden" onclick="copyPrevAccountUid('prevCopyUidBtn')">📋 Copy</button>
+                            </div>
+                        </div>
+
+                        <div id="menuAuthCard" class="recessed-well menu-card-pad">
+                            <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;">
+                                <div class="row-wrap" style="gap:6px;">
+                                    <button type="button" id="authTabCreate" class="btn btn-xs btn-sky active" onclick="switchAuthSubTab('create')">➕ New Pilot</button>
+                                    <button type="button" id="authTabLogin" class="btn btn-xs" onclick="switchAuthSubTab('login')">🔑 Sign In (UID)</button>
+                                </div>
+                            </div>
+
+                            <div id="authCreatePane" class="row-wrap">
+                                <input type="text" id="regNameInput" maxlength="28" autocomplete="off" placeholder="Pilot Name" style="flex:2 1 125px;min-width:105px;" onkeydown="if(event.key==='Enter')createNewPilotAccount()">
+                                <input type="text" id="regTagInput" maxlength="10" autocomplete="off" placeholder="ID / Tag" style="flex:1 1 90px;min-width:80px;" class="mono" onkeydown="if(event.key==='Enter')createNewPilotAccount()">
+                                <button type="button" class="btn btn-emerald active" style="flex:0 0 auto;" onclick="createNewPilotAccount()">✓ Create</button>
+                            </div>
+
+                            <div id="authLoginPane" class="stack-xs hidden">
+                                <div class="row-wrap">
+                                    <input type="text" id="loginUidInput" maxlength="40" inputmode="numeric" autocomplete="off" placeholder="Enter 17-Digit UID" class="mono" style="flex:1 1 155px;min-width:135px;letter-spacing:0.06em;" onkeydown="if(event.key==='Enter')signInWithUid()">
+                                    <button type="button" class="btn btn-sky active" style="flex:0 0 auto;" onclick="signInWithUid()">→ Sign In</button>
+                                </div>
+                            </div>
+
+                            <div id="authFeedback" class="hidden mono auth-feedback"></div>
+                        </div>
+
+                        <div id="menuLockedHint" class="recessed-well mono menu-lock-hint">
+                            🔒 Sign in or create a pilot to unlock Play, Garage, Ranks &amp; Settings.
+                        </div>
+                    </div>
+
+                    <!-- RIGHT COLUMN: SEASON + STATS + LOADOUT -->
+                    <div class="menu-col stack-sm">
+                        <div class="recessed-well row-between mono menu-season-strip">
+                            <span id="menuSeasonStatusText" style="color:#fcd34d;font-weight:700;">🏆 SEASON 1</span>
+                            <span><span id="menuTopLeaderPrefix">👑 #1:</span> <strong id="menuTopLeaderName" style="color:#fcd34d;">Unclaimed</strong> <span id="menuTopLeaderScore" style="color:#34d399;"></span></span>
+                        </div>
+
+                        <div class="grid-2 mono menu-stats-grid">
+                            <div class="recessed-well stat-tile">
+                                <div class="stat-k">🏆 SEASON BEST</div>
+                                <div id="menuStatSeasonBest" class="stat-v" style="color:#fcd34d;">0</div>
+                            </div>
+                            <div class="recessed-well stat-tile">
+                                <div class="stat-k">🏅 SEASON RANK</div>
+                                <div id="menuStatSeasonRank" class="stat-v" style="color:#34d399;">Unranked</div>
+                            </div>
+                            <div class="recessed-well stat-tile">
+                                <div class="stat-k">🚀 SEASON EPOCH</div>
+                                <div id="menuStatBestEpoch" class="stat-v" style="color:#7dd3fc;">Ep 1</div>
+                            </div>
+                            <div class="recessed-well stat-tile">
+                                <div class="stat-k">⚡ FLASHES</div>
+                                <div id="menuStatFlashes" class="stat-v" style="color:#c084fc;">0</div>
+                            </div>
+                        </div>
+
+                        <div class="recessed-well row-between mono menu-loadout-strip">
+                            <span class="truncate">🎯 <strong id="menuQuickDiff" style="color:#34d399;">Easy</strong></span>
+                            <span style="color:#334155;">|</span>
+                            <span class="truncate">🌍 <strong id="menuQuickBiome" style="color:#7dd3fc;">Cyber Void</strong></span>
+                            <span style="color:#334155;">|</span>
+                            <span class="truncate">🏎️ <strong id="menuQuickSkin" style="color:#fcd34d;">Standard</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTTOM ACTION DOCK -->
+            <div class="menu-action-dock">
+                <button type="button" id="engageLaunchBtn" class="btn btn-launch menu-play-btn" onclick="startGameSession()">▶ PLAY</button>
+                <div class="menu-secondary-actions">
+                    <button type="button" id="menuMailBtn" class="btn btn-sky menu-dock-btn" onclick="openInboxModal()">📬 Mail <span id="menuInboxBadge" class="badge badge-red mono hidden" style="padding:1px 5px;font-size:9px;">0</span></button>
+                    <button type="button" id="menuRanksBtn" class="btn btn-amber menu-dock-btn" onclick="openLeaderboardModal()">🏆 Ranks</button>
+                    <button type="button" id="menuGarageBtn" class="btn menu-dock-btn" onclick="openSettingsModal('garage')">🏎️ Garage</button>
+                    <button type="button" id="menuSettingsBtn" class="btn menu-dock-btn" onclick="openSettingsModal('game')">⚙️ Settings</button>
+                    <button type="button" id="menuExitBtn" class="btn btn-danger menu-dock-btn" onclick="exitGamePortal()">✖️ Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER -->
+    <div id="gameOverModal" class="modal-backdrop" style="z-index:55;">
+        <div class="hardware-panel modal-card gameover-card">
+            <div class="row-center" style="gap:6px;">
+                <span class="badge badge-red mono">💥 HULL 0%</span>
+                <span id="gameOverNewRecordBadge" class="badge badge-amber mono hidden">👑 NEW SEASON BEST!</span>
+            </div>
+            <h2 class="title-cinzel" style="font-size:clamp(15px,3vmin,20px);color:#fff;">RUN COMPLETE</h2>
+            <div id="gameOverSeasonNote" class="mono" style="font-size:10px;color:var(--text-muted);"></div>
+            <div class="grid-2 mono" style="text-align:left;">
+                <div class="recessed-well" style="padding:8px 10px;"><div style="font-size:9px;color:var(--text-dim);">🏁 SCORE</div><div id="finalScoreVal" style="font-size:16px;font-weight:800;color:#34d399;">0</div></div>
+                <div class="recessed-well" style="padding:8px 10px;"><div style="font-size:9px;color:var(--text-dim);">🏆 SEASON BEST</div><div id="finalBestVal" style="font-size:12px;font-weight:800;color:#fcd34d;margin-top:2px;">0</div></div>
+                <div class="recessed-well" style="padding:8px 10px;"><div style="font-size:9px;color:var(--text-dim);">🚀 EPOCH</div><div id="finalEpochVal" class="truncate" style="font-size:11.5px;font-weight:700;color:#7dd3fc;margin-top:2px;">Ep 1</div></div>
+                <div class="recessed-well" style="padding:8px 10px;"><div style="font-size:9px;color:var(--text-dim);">⚡ FLASHES</div><div id="finalNearMissVal" style="font-size:14px;font-weight:800;color:#c084fc;margin-top:2px;">0</div></div>
+            </div>
+            <div class="row-wrap" style="justify-content:center;">
+                <button type="button" class="btn btn-launch" style="flex:1 1 110px;padding:9px;" onclick="startGameSession()">↻ Retry</button>
+                <button type="button" class="btn btn-amber" style="padding:9px 11px;" onclick="openLeaderboardModal()">🏆 Ranks</button>
+                <button type="button" class="btn" style="padding:9px 11px;" onclick="openSettingsModal('garage')">🏎️ Garage</button>
+                <button type="button" class="btn" style="padding:9px 11px;" onclick="returnToMainMenu()">🏠 Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SMART SEASONAL INBOX -->
+    <div id="inboxModal" class="modal-backdrop" style="z-index:72;">
+        <div class="hardware-panel modal-card" style="max-width:650px;">
+            <div class="modal-header">
+                <div class="row-wrap" style="gap:6px;">
+                    <h2 style="font-size:13px;font-weight:800;letter-spacing:0.04em;">📬 INBOX</h2>
+                    <span id="inboxUnreadCountBadge" class="badge badge-sky mono">0 New</span>
+                </div>
+                <div class="row-wrap">
+                    <button type="button" id="inboxMarkAllBtn" class="btn btn-xs btn-sky" onclick="markAllInboxRead()">✓ Read All</button>
+                    <button type="button" class="btn btn-sm" onclick="closeInboxModal()">← Back</button>
+                </div>
+            </div>
+            <div class="tab-bar" style="padding:6px 12px;">
+                <button type="button" id="inboxTabNew" class="tab-btn active" onclick="switchInboxTab('new')">📥 New</button>
+                <button type="button" id="inboxTabAll" class="tab-btn" onclick="switchInboxTab('all')">🗂️ All</button>
+            </div>
+            <div id="inboxSlotsContainer" class="modal-body modal-scroll inbox-stream">
+                <div id="inboxEmptyState" class="recessed-well hidden" style="padding:26px 16px;text-align:center;color:var(--text-muted);order:99;">
+                    ✨ All caught up.
+                </div>
+
+                <!-- SLOT 1: SEASON FINAL RESULTS & GAP REWARDS -->
+                <div id="mailSlot_seasonResults" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonResults')">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
+                        <div class="row-wrap" style="gap:5px;min-width:0;">
+                            <span class="badge badge-amber mono" style="font-size:8px;">🏆 RESULTS</span>
+                            <strong id="slotResTitle" style="font-size:12px;color:#fff;">Season Results</strong>
+                        </div>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotResTime" class="mono mail-time">Live</span>
+                            <span id="slotResStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
+                    </div>
+                    <div class="mail-body">
+                        <div class="mail-kv"><span class="mono mail-k">👑 #1 CHAMPION:</span><span id="slotResChamp" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">🏆 TOP 5:</span><span id="slotResTop5" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">🪪 YOUR FINISH:</span><span id="slotResYourRank" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">⏱️ NEXT:</span><span id="slotResNext" class="mail-v">-</span></div>
+                    </div>
+                    <div id="slotResRewardBar" class="recessed-well row-between" style="padding:7px 9px;margin-top:8px;flex-wrap:wrap;gap:6px;">
+                        <span id="slotResRewardLabel" class="mono" style="font-size:10px;color:#fcd34d;">🎁 Reward</span>
+                        <div id="slotResRewardAction" class="row" style="gap:6px;"></div>
+                    </div>
+                </div>
+
+                <!-- SLOT 2: OFF-SEASON GAP -->
+                <div id="mailSlot_seasonGap" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonGap')">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
+                        <div class="row-wrap" style="gap:5px;min-width:0;">
+                            <span class="badge badge-sky mono" style="font-size:8px;">⏳ OFF-SEASON</span>
+                            <strong id="slotGapTitle" style="font-size:12px;color:#fff;">Off-Season Gap</strong>
+                        </div>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotGapTime" class="mono mail-time">Live</span>
+                            <span id="slotGapStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
+                    </div>
+                    <div class="mail-body">
+                        <div class="mail-kv"><span class="mono mail-k">🔒 LEADERBOARD:</span><span class="mail-v">Closed during 24h Off-Season Gap (all scores reset)</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">⏱️ NEXT SEASON:</span><span id="slotGapTimer" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">🎁 NEXT REWARDS:</span><span id="slotGapNextReward" class="mail-v">-</span></div>
+                        <div id="slotGapQueuedRow" class="mail-kv hidden"><span class="mono mail-k">✨ YOUR CLAIMED:</span><span id="slotGapQueuedVal" class="mail-v" style="color:#6ee7b7;">-</span></div>
+                    </div>
+                </div>
+
+                <!-- SLOT 3: SEASON LIVE -->
+                <div id="mailSlot_seasonLive" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonLive')">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
+                        <div class="row-wrap" style="gap:5px;min-width:0;">
+                            <span class="badge badge-emerald mono" style="font-size:8px;">🔥 SEASON LIVE</span>
+                            <strong id="slotLiveTitle" style="font-size:12px;color:#fff;">Season 1 Live</strong>
+                        </div>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotLiveTime" class="mono mail-time">Live</span>
+                            <span id="slotLiveStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
+                    </div>
+                    <div class="mail-body">
+                        <div class="mail-kv"><span class="mono mail-k">PILOT:</span><span id="slotLivePilot" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">⏱️ TIME LEFT:</span><span id="slotLiveStatus" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">👑 #1 PRIZE:</span><span id="slotLiveTop1Reward" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">🏆 TOP 5 PRIZE:</span><span id="slotLiveReward" class="mail-v">-</span></div>
+                        <div id="slotLiveActiveRow" class="mail-kv hidden"><span class="mono mail-k">✨ ACTIVE PERKS:</span><span id="slotLiveActiveVal" class="mail-v" style="color:#6ee7b7;">-</span></div>
+                    </div>
+                </div>
+
+                <!-- SLOT 4: LIVE SEASON #1 CROWN / OVERTAKEN WARNING -->
+                <div id="mailSlot_seasonCrown" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonCrown')">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
+                        <div class="row-wrap" style="gap:5px;min-width:0;">
+                            <span id="slotCrownKindBadge" class="badge badge-cyan mono" style="font-size:8px;">👑 #1 LEADER</span>
+                            <strong id="slotCrownTitle" style="font-size:12px;color:#fff;">Season #1 Crown</strong>
+                        </div>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotCrownTime" class="mono mail-time">-</span>
+                            <span id="slotCrownStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
+                    </div>
+                    <div class="mail-body">
+                        <div class="mail-kv"><span class="mono mail-k">👑 #1 HOLDER:</span><span id="slotCrownChamp" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">🎯 ACTION:</span><span id="slotCrownDetail" class="mail-v">-</span></div>
+                    </div>
+                </div>
+
+                <!-- SLOT 5: SKIN EXPIRED -->
+                <div id="mailSlot_skinExpired" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('skinExpired')">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
+                        <div class="row-wrap" style="gap:5px;min-width:0;">
+                            <span class="badge badge-red mono" style="font-size:8px;">⌛ EXPIRED</span>
+                            <strong id="slotExpTitle" style="font-size:12px;color:#fff;">Seasonal Skin Ended</strong>
+                        </div>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotExpTime" class="mono mail-time">-</span>
+                            <span id="slotExpStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
+                    </div>
+                    <div class="mail-body">
+                        <div class="mail-kv"><span class="mono mail-k">SKINS ENDED:</span><span id="slotExpDesc" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">RE-EARN:</span><span id="slotExpTip" class="mail-v">-</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SEASONAL LEADERBOARD -->
+    <div id="leaderboardModal" class="modal-backdrop" style="z-index:75;">
+        <div class="hardware-panel modal-card" style="max-width:660px;">
+            <div class="modal-header">
+                <div>
+                    <h2 style="font-size:13px;font-weight:800;letter-spacing:0.04em;">🏆 SEASONAL LEADERBOARD</h2>
+                    <div id="lbSeasonHeaderSub" class="mono" style="font-size:10px;color:#fcd34d;margin-top:2px;">Season 1</div>
+                </div>
+                <div class="row-wrap">
+                    <button type="button" id="lbDevManageBtn" class="btn btn-xs btn-sky hidden" onclick="toggleLbDevManage()">🛠️ Manage</button>
+                    <button type="button" class="btn btn-sm" onclick="closeLeaderboardModal()">← Back</button>
+                </div>
+            </div>
+            <div id="lbStatusBanner" class="lb-status-banner mono">
+                🔥 SEASON 1 LIVE &bull; 👑 #1 wins Void Prismatic FX &bull; 🏆 Top 5 win Seasonal Chroma FX
+            </div>
+            <div id="leaderboardListContainer" class="modal-body modal-scroll stack-xs"></div>
+        </div>
+    </div>
+
+    <!-- PAUSE / SETTINGS HUB -->
+    <div id="pauseSettingsModal" class="modal-backdrop" style="z-index:65;">
+        <div class="hardware-panel modal-card" style="max-width:780px;">
+            <div class="modal-header">
+                <div class="row">
+                    <span style="width:8px;height:8px;border-radius:50%;background:#38bdf8;"></span>
+                    <h2 id="settingsModalTitle" style="font-size:13px;font-weight:800;letter-spacing:0.04em;">SETTINGS</h2>
+                </div>
+                <div class="row-wrap" style="justify-content:flex-end;">
+                    <button type="button" id="inGameRestartBtn" class="btn btn-xs btn-amber hidden" onclick="startGameSession()">↻ Restart</button>
+                    <button type="button" id="inGameMenuBtn" class="btn btn-xs btn-danger hidden" onclick="returnToMainMenu()">🏠 Menu</button>
+                    <button type="button" id="resumeOrCloseSettingsBtn" class="btn btn-sm btn-emerald active" onclick="resumeFromSettings()">← Back</button>
+                </div>
+            </div>
+
+            <div class="tab-bar">
+                <button type="button" id="setTabBtn_game" class="tab-btn active" onclick="switchSettingsTab('game')">🎮 Game</button>
+                <button type="button" id="setTabBtn_garage" class="tab-btn" onclick="switchSettingsTab('garage')">🏎️ Garage</button>
+                <button type="button" id="setTabBtn_profile" class="tab-btn" onclick="switchSettingsTab('profile')">👤 Profile</button>
+                <button type="button" id="setTabBtn_sounds" class="tab-btn" onclick="switchSettingsTab('sounds')">🔊 Audio</button>
+                <button type="button" id="setTabBtn_controls" class="tab-btn" onclick="switchSettingsTab('controls')">🕹️ Controls</button>
+                <button type="button" id="setTabBtn_graphics" class="tab-btn" onclick="switchSettingsTab('graphics')">🖥️ Graphics</button>
+                <button type="button" id="setTabBtn_dev" class="tab-btn hidden" onclick="switchSettingsTab('dev')" style="color:#67e8f9;">🛠️ Dev</button>
+            </div>
+
+            <div class="modal-body modal-scroll stack-sm">
+                <!-- GAME -->
+                <div id="setTab_game" class="stack-sm">
+                    <div class="row-between">
+                        <span class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🎯 DIFFICULTY &amp; DIMENSIONS</span>
+                        <button type="button" class="btn btn-xs btn-sky" onclick="resetGameSettingsOnly()">↺ Reset</button>
+                    </div>
+                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="row-between">
+                            <span class="mono" style="font-size:11px;font-weight:700;">🎯 DIFFICULTY</span>
+                            <span id="diffCurrentLabel" class="mono" style="font-size:10px;color:#34d399;font-weight:700;">Easy</span>
+                        </div>
+                        <div class="grid-4">
+                            <button type="button" id="diffBtn_easy" class="btn btn-sm" onclick="setDifficulty('easy')">🟢 Easy (1.0x)</button>
+                            <button type="button" id="diffBtn_normal" class="btn btn-sm" onclick="setDifficulty('normal')">🔵 Normal (1.2x)</button>
+                            <button type="button" id="diffBtn_hard" class="btn btn-sm" onclick="setDifficulty('hard')">🟠 Hard (1.5x)</button>
+                            <button type="button" id="diffBtn_void" class="btn btn-sm" onclick="setDifficulty('void')">🟣 Void (2.0x)</button>
+                        </div>
+                    </div>
+                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="row-between" style="flex-wrap:wrap;">
+                            <span class="mono" style="font-size:11px;font-weight:700;">🌍 DIMENSIONS</span>
+                            <button type="button" id="autoBiomeToggleBtn" class="btn btn-xs btn-emerald" onclick="toggleAutoBiomeCycle()">🔄 Auto-Cycle: ON</button>
+                        </div>
+                        <div id="biomeGridSelector" class="grid-3"></div>
+                    </div>
+                </div>
+
+                <!-- GARAGE -->
+                <div id="setTab_garage" class="stack-sm hidden">
+                    <div class="row-between" style="flex-wrap:wrap;">
+                        <span class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🏎️ GARAGE STUDIO</span>
+                        <div class="row-wrap">
+                            <button type="button" id="garageNitroPreviewBtn" class="btn btn-xs btn-amber" onclick="toggleGarageNitroPreview()">🔥 Nitro: ON</button>
+                            <button type="button" class="btn btn-xs btn-sky" onclick="triggerGarageEmpPreview()">⚡ EMP</button>
+                            <button type="button" class="btn btn-xs btn-emerald" onclick="triggerGarageEntryPreview()">🚀 Entry</button>
+                            <button type="button" class="btn btn-xs btn-danger" onclick="triggerGarageDeathPreview()">💥 Death</button>
+                            <button type="button" class="btn btn-xs" onclick="resetVehicleCustomization()">↺ Reset</button>
+                        </div>
+                    </div>
+
+                    <div class="recessed-well garage-stage">
+                        <div class="garage-canvas-wrap">
+                            <canvas id="garagePreviewCanvas" width="560" height="184" class="garage-canvas filter-standard"></canvas>
+                            <div id="garageAtmoOverlay"></div>
+                        </div>
+                        <div class="row-wrap" style="justify-content:center;">
+                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('steel')">⚙️ Steel</button>
+                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('cobalt')">💠 Cobalt</button>
+                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('crimson')">🩸 Crimson</button>
+                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('emerald')">🟢 Emerald</button>
+                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('solar')">☀️ Solar</button>
+                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('amethyst')">🔮 Amethyst</button>
+                        </div>
+                    </div>
+
+                    <!-- Modular Pro Color Studio -->
+                    <div class="recessed-well color-studio">
+                        <div id="garageChannelTabs" class="color-channel-tabs">
+                            <button type="button" id="chanTab_bodyPrimary" class="chan-tab active" onclick="selectGarageColorChannel('bodyPrimary')"><span id="chanDot_bodyPrimary" class="chan-dot"></span>🎨 Body</button>
+                            <button type="button" id="chanTab_bodySecondary" class="chan-tab" onclick="selectGarageColorChannel('bodySecondary')"><span id="chanDot_bodySecondary" class="chan-dot"></span>✨ Trim</button>
+                            <button type="button" id="chanTab_canopyColor" class="chan-tab" onclick="selectGarageColorChannel('canopyColor')"><span id="chanDot_canopyColor" class="chan-dot"></span>🪟 Canopy</button>
+                            <button type="button" id="chanTab_empColor" class="chan-tab" onclick="selectGarageColorChannel('empColor')"><span id="chanDot_empColor" class="chan-dot"></span>⚡ EMP/Rail</button>
+                            <button type="button" id="chanTab_boostColor" class="chan-tab" onclick="selectGarageColorChannel('boostColor')"><span id="chanDot_boostColor" class="chan-dot"></span>🔥 Nitro</button>
+                            <button type="button" id="chanTab_fxColor" class="chan-tab" onclick="selectGarageColorChannel('fxColor')"><span id="chanDot_fxColor" class="chan-dot"></span>🌀 Warp FX</button>
+                        </div>
+
+                        <div class="color-studio-body">
+                            <div id="garageChromaOverrideBanner" class="recessed-well row-between hidden" style="padding:6px 9px;flex-wrap:wrap;border-color:rgba(0,245,212,0.42);background:rgba(0,245,212,0.08);">
+                                <span class="mono" style="font-size:9.5px;color:#a5f3fc;">✨ All-In-One Chroma FX active (live chroma overrides custom paint &amp; warp color).</span>
+                                <button type="button" class="btn btn-xs btn-sky" onclick="selectNitroSkin('standard')">🎨 Use Custom Paint</button>
+                            </div>
+                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+                                <div class="row" style="gap:7px;">
+                                    <span id="colorActiveSwatch" class="color-active-preview"></span>
+                                    <span id="colorActiveLabel" class="mono" style="font-size:10.5px;font-weight:800;color:#fff;">🎨 BODY PAINT</span>
+                                </div>
+                                <div class="row" style="gap:5px;">
+                                    <span class="mono" style="font-size:9.5px;color:var(--text-dim);">HEX</span>
+                                    <input type="text" id="colorHexInput" maxlength="7" autocomplete="off" spellcheck="false" class="mono color-hex-input" value="#475569" oninput="handleColorHexInput(this.value)" onblur="syncGarageColorStudioUI(false)">
+                                </div>
+                            </div>
+
+                            <div class="color-sliders-stack mono">
+                                <div class="color-slider-row">
+                                    <span class="color-slider-k">HUE</span>
+                                    <div id="colorTrack_h" class="color-track color-track-hue" data-hsl="h"><div id="colorThumb_h" class="color-thumb"></div></div>
+                                    <span id="colorVal_h" class="color-slider-v">215°</span>
+                                </div>
+                                <div class="color-slider-row">
+                                    <span class="color-slider-k">SAT</span>
+                                    <div id="colorTrack_s" class="color-track" data-hsl="s"><div id="colorThumb_s" class="color-thumb"></div></div>
+                                    <span id="colorVal_s" class="color-slider-v">19%</span>
+                                </div>
+                                <div class="color-slider-row">
+                                    <span class="color-slider-k">LIT</span>
+                                    <div id="colorTrack_l" class="color-track" data-hsl="l"><div id="colorThumb_l" class="color-thumb"></div></div>
+                                    <span id="colorVal_l" class="color-slider-v">34%</span>
+                                </div>
+                            </div>
+
+                            <div id="garageSwatchesGrid" class="swatch-row"></div>
+                        </div>
+                    </div>
+
+                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="row-between" style="flex-wrap:wrap;">
+                            <span class="mono" style="font-size:10.5px;font-weight:700;">🚀 ENTRY &amp; DEATH ANIMATIONS</span>
+                            <span id="fxAnimAccessHint" class="mono" style="font-size:9.5px;color:#7dd3fc;">Same FX for Start, Restart &amp; Hull 0%</span>
+                        </div>
+                        <div id="fxAnimSelectorGrid" class="grid-2"></div>
+                    </div>
+
+                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="row-between" style="flex-wrap:wrap;">
+                            <span class="mono" style="font-size:10.5px;font-weight:700;">🌌 SEASONAL ALL-IN-ONE CHROMA &amp; FX SKINS</span>
+                            <span id="nitroSkinAccessHint" class="mono" style="font-size:9.5px;color:#fcd34d;">Season #1 &amp; Top 5 Rewards</span>
+                        </div>
+                        <div id="nitroSkinSelectorGrid" class="grid-2"></div>
+                    </div>
+                </div>
+
+                <!-- PROFILE -->
+                <div id="setTab_profile" class="stack-sm hidden">
+                    <div class="recessed-well stack-sm" style="padding:11px 13px;">
+                        <div class="row-between" style="flex-wrap:wrap;">
+                            <div class="row-wrap">
+                                <span id="profColorDot" class="pilot-dot-md"></span>
+                                <strong id="profNameDisplay" style="font-size:15px;color:#fff;">Pilot</strong>
+                                <button type="button" id="profTagRevealBtn" class="reveal-pill" onclick="toggleRevealField('profTag')">ID: #•••• 👁</button>
+                                <span id="profRoleDisplay" class="badge mono">PILOT</span>
+                            </div>
+                            <button type="button" class="btn btn-xs btn-danger" onclick="logoutFromProfile()">⏻ Logout</button>
+                        </div>
+
+                        <div class="recessed-well" style="padding:9px 11px;background:#07090e;border-color:rgba(56,189,248,0.32);">
+                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+                                <div>
+                                    <div class="mono" style="font-size:9px;color:#7dd3fc;font-weight:700;">🔑 17-DIGIT LOGIN UID</div>
+                                    <button type="button" id="profUidRevealBtn" class="reveal-pill" style="margin-top:5px;font-size:13px;padding:4px 10px;" onclick="toggleRevealField('profUid')">•••• •••• •••• ••••• 👁</button>
+                                </div>
+                                <button type="button" id="copyUidBtn" class="btn btn-xs btn-emerald hidden" onclick="copyCurrentAccountUid('copyUidBtn')">📋 Copy UID</button>
+                            </div>
+                        </div>
+
+                        <div class="grid-4 mono">
+                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">🪪 PUBLIC ID</div><div id="profPubIdDisplay" class="truncate" style="font-size:10px;color:#7dd3fc;margin-top:2px;">-</div></div>
+                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">📅 JOINED</div><div id="profCreatedDisplay" style="font-size:11px;margin-top:2px;">-</div></div>
+                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">✨ ACTIVE SKINS</div><div id="profRewardsDisplay" class="truncate" style="font-size:11px;color:#fcd34d;margin-top:2px;">None</div></div>
+                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">🏁 SEASON RUNS</div><div id="profRunsDisplay" style="font-size:11px;color:#34d399;margin-top:2px;">0</div></div>
+                        </div>
+
+                        <div id="profDeleteSection" class="row-between" style="padding-top:8px;border-top:1px solid #1b202b;flex-wrap:wrap;">
+                            <div>
+                                <div style="font-size:11.5px;font-weight:700;color:#fca5a5;">🗑️ Delete Account</div>
+                                <div style="font-size:10px;color:var(--text-dim);">Permanently erases your account &amp; scores.</div>
+                            </div>
+                            <button type="button" class="btn btn-xs btn-danger" onclick="deleteActiveAccountSelf()">🗑️ Delete</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AUDIO -->
+                <div id="setTab_sounds" class="stack-sm hidden">
+                    <div class="row-between">
+                        <span class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🔊 AUDIO MIXER</span>
+                        <button type="button" class="btn btn-xs btn-sky" onclick="resetSoundSettingsOnly()">↺ Reset</button>
+                    </div>
+                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="row-between">
+                            <span class="mono" style="font-size:10.5px;font-weight:700;">🎵 SOUNDTRACK</span>
+                            <span id="ostLockStatus" class="mono" style="font-size:10px;color:#7dd3fc;">Cyber-Synth</span>
+                        </div>
+                        <div id="ostButtonsGrid" class="grid-3">
+                            <button type="button" id="ostBtn_synth" class="recessed-well" style="padding:8px;text-align:left;cursor:pointer;" onclick="selectOstMode('synth')">
+                                <div style="font-weight:700;font-size:11.5px;color:#fff;">🎹 Cyber-Synth</div>
+                                <div style="font-size:9.5px;color:var(--text-muted);">128 BPM</div>
+                            </button>
+                            <button type="button" id="ostBtn_mitadru" class="recessed-well" style="padding:8px;text-align:left;cursor:pointer;" onclick="selectOstMode('mitadru')">
+                                <div class="row-between"><span style="font-weight:700;font-size:11.5px;color:#fff;">🎧 Mixtape</span><span class="badge badge-cyan mono" style="font-size:8px;">DEV</span></div>
+                                <div style="font-size:9.5px;color:var(--text-muted);">Mitadru.m4a</div>
+                            </button>
+                            <button type="button" id="ostBtn_custom" class="recessed-well" style="padding:8px;text-align:left;cursor:pointer;" onclick="selectOstMode('custom')">
+                                <div style="font-weight:700;font-size:11.5px;color:#fff;" class="truncate">📂 Custom</div>
+                                <div id="customOstBtnSub" style="font-size:9.5px;color:var(--text-muted);" class="truncate">None</div>
+                            </button>
+                        </div>
+                        <div class="row-between" style="padding-top:6px;border-top:1px solid #1b202b;flex-wrap:wrap;">
+                            <span id="customSongStatusText" class="mono truncate" style="font-size:10px;color:var(--text-muted);max-width:280px;">Custom Track (&le; 20 MB)</span>
+                            <div class="row-wrap">
+                                <input type="file" id="customSongFileInput" accept="audio/*,*/*" class="hidden" onchange="handleCustomSongUpload(this.files)">
+                                <button type="button" class="btn btn-xs btn-emerald" onclick="document.getElementById('customSongFileInput').click()">📤 Upload</button>
+                                <button type="button" id="removeMyCustomSongBtn" class="btn btn-xs btn-danger hidden" onclick="removeCurrentPilotCustomSong()">✕</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="volumeSlidersGrid" class="recessed-well grid-2 mono" style="padding:9px 11px;row-gap:8px;column-gap:14px;"></div>
+                </div>
+
+                <!-- CONTROLS -->
+                <div id="setTab_controls" class="stack-sm hidden">
+                    <div class="row-between" style="flex-wrap:wrap;">
+                        <span id="ctrlPlatformHeaderLabel" class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🕹️ CONTROLS</span>
+                        <button type="button" class="btn btn-xs btn-sky" onclick="resetControlSettingsOnly()">↺ Reset</button>
+                    </div>
+
+                    <div class="mobile-only recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="grid-3">
+                            <button type="button" id="mobCtrl_buttons" class="btn btn-sm" onclick="setMobileControlMode('buttons')">◀▶ Paddles</button>
+                            <button type="button" id="mobCtrl_drag" class="btn btn-sm" onclick="setMobileControlMode('drag')">👆 Tap/Drag</button>
+                            <button type="button" id="mobCtrl_tilt" class="btn btn-sm" onclick="setMobileControlMode('tilt')">📲 Gyro</button>
+                        </div>
+                        <div id="gyroCalibrationBox" class="recessed-well stack-xs" style="padding:8px 10px;opacity:0.4;pointer-events:none;">
+                            <div class="row-between" style="flex-wrap:wrap;">
+                                <div class="row"><span class="mono" style="font-size:10px;color:var(--text-muted);">📐 ANGLE</span><span id="gyroLiveAngleLabel" class="badge badge-sky mono">0.0°</span></div>
+                                <div class="row-wrap">
+                                    <button type="button" id="invertGyroBtn" class="btn btn-xs" onclick="toggleInvertGyro()">⇄ Flip: OFF</button>
+                                    <button type="button" class="btn btn-xs btn-sky active" onclick="calibrateTiltSensor(false)">🎯 Center</button>
+                                </div>
+                            </div>
+                            <div class="mono">
+                                <div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">Sensitivity</span><span id="gyroSpeedLabel" style="color:#7dd3fc;">65%</span></div>
+                                <input type="range" id="gyroSpeedSlider" min="20" max="100" value="65" oninput="updateGyroSpeedSetting(this.value)">
+                            </div>
+                        </div>
+                        <div class="row-between" style="padding-top:5px;border-top:1px solid #1b202b;flex-wrap:wrap;">
+                            <span style="font-size:11px;color:var(--text-muted);">🔥 Double-Tap Nitro</span>
+                            <button type="button" id="doubleTapNitroBtn" class="btn btn-xs btn-emerald" onclick="toggleDoubleTapNitro()">ON</button>
+                        </div>
+                    </div>
+
+                    <div class="pc-only recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="row-between" style="flex-wrap:wrap;">
+                            <span class="mono" style="font-size:10.5px;font-weight:700;">⌨️ KEYBINDS</span>
+                            <span class="mono" style="font-size:9.5px;color:var(--text-dim);">Click to rebind &bull; ESC = Pause</span>
+                        </div>
+                        <div id="pcKeybindGrid" class="grid-3 mono"></div>
+                    </div>
+                </div>
+
+                <!-- GRAPHICS -->
+                <div id="setTab_graphics" class="stack-sm hidden">
+                    <div class="row-between" style="flex-wrap:wrap;">
+                        <span class="mono" style="font-size:10px;color:#34d399;font-weight:700;">🖥️ GRAPHICS &amp; OPTICS (LOCKED 1080P MAX)</span>
+                        <div class="row-wrap">
+                            <button type="button" class="btn btn-xs btn-sky" onclick="resetGraphicsSettingsOnly()">↺ Reset</button>
+                        </div>
+                    </div>
+                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="row-between">
+                            <span class="mono" style="font-size:10.5px;font-weight:700;">⚡ PRESET</span>
+                            <span id="gfxPresetActiveLabel" class="mono" style="font-size:10px;color:#7dd3fc;font-weight:700;">MEDIUM</span>
+                        </div>
+                        <div id="gfxPresetButtonsGrid" class="grid-4-even"></div>
+                    </div>
+                    <div class="recessed-well stack-xs mono" style="padding:9px 11px;">
+                        <div class="grid-3">
+                            <div>
+                                <div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">🔍 Resolution</span><span id="gfxResLabel" style="color:#34d399;">100% (1080p)</span></div>
+                                <input type="range" id="gfxResSlider" min="60" max="100" step="5" value="100" oninput="updateGfxResolution(this.value)">
+                            </div>
+                            <div>
+                                <div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">🛣️ Distance</span><span id="gfxSlicesLabel" style="color:#7dd3fc;">26 Seg</span></div>
+                                <input type="range" id="gfxSlicesSlider" min="16" max="48" step="2" value="26" oninput="updateGfxDrawSlices(this.value)">
+                            </div>
+                            <div>
+                                <div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">🌧️ Weather</span><span id="gfxParticleLabel" style="color:#c084fc;">65%</span></div>
+                                <input type="range" id="gfxParticleSlider" min="0" max="150" step="1" value="65" oninput="updateGfxParticles(this.value)">
+                            </div>
+                        </div>
+                        <div id="gfxTogglesGrid" class="grid-3-even" style="padding-top:4px;"></div>
+                    </div>
+                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
+                        <div class="row-between">
+                            <span class="mono" style="font-size:10.5px;font-weight:700;">🎞️ COLOR GRADE</span>
+                            <button type="button" id="deactivateOpticFilterBtn" class="btn btn-xs btn-danger hidden" onclick="setVisualFilter('filter-standard')">✕ Clear</button>
+                        </div>
+                        <div id="gfxFilterButtonsGrid" class="grid-4-even"></div>
+                    </div>
+                </div>
+
+                <!-- DEV CONSOLE -->
+                <div id="setTab_dev" class="stack-sm hidden">
+                    <div class="recessed-well stack-sm" style="padding:11px;border-color:rgba(0,245,212,0.4);">
+                        <div class="row-between" style="border-bottom:1px solid #1b202b;padding-bottom:7px;flex-wrap:wrap;">
+                            <span class="mono" style="font-size:11px;font-weight:800;color:#67e8f9;">🛠️ DEV CONSOLE</span>
+                            <div class="row-wrap">
+                                <span id="devRtBadge" class="badge badge-amber mono">🟡 SYNC</span>
+                                <button type="button" class="btn btn-xs btn-sky" onclick="forceManualCloudSync()">↻ Sync</button>
+                            </div>
+                        </div>
+
+                        <div class="row-between recessed-well" style="padding:7px 9px;flex-wrap:wrap;">
+                            <span class="mono" style="font-size:10.5px;font-weight:700;">🚀 WARP EPOCH</span>
+                            <div class="row-wrap">
+                                <div class="num-stepper" data-target="devEpochInput" data-min="1" data-max="99999" data-step="1" data-onenter="devStartAtCustomEpoch">
+                                    <button type="button" class="num-step-btn" data-dir="-1" aria-label="Decrease Epoch">−</button>
+                                    <input type="text" id="devEpochInput" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" value="250" class="mono num-step-input" aria-label="Warp Epoch">
+                                    <button type="button" class="num-step-btn" data-dir="1" aria-label="Increase Epoch">+</button>
+                                </div>
+                                <button type="button" class="btn btn-xs btn-sky active" onclick="devStartAtCustomEpoch()">▶ Warp</button>
+                                <button type="button" id="devGodModeBtn" class="btn btn-xs btn-sky" onclick="toggleDevGodMode()">🛡️ God: OFF</button>
+                            </div>
+                        </div>
+
+                        <div class="recessed-well stack-xs" style="padding:8px 9px;">
+                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+                                <span class="mono" style="font-size:10px;font-weight:700;color:#fcd34d;">🏆 SEASONS</span>
+                                <span id="devSeasonStateLabel" class="badge badge-amber mono">S1 &bull; ACTIVE</span>
+                            </div>
+                            <div class="grid-5-dev">
+                                <button type="button" class="btn btn-xs btn-amber" onclick="devShiftSeason(-1)">⏪ -1 Ssn</button>
+                                <button type="button" class="btn btn-xs btn-amber" onclick="devStepSeasonPhase(-1)">◀ -Phase</button>
+                                <button type="button" class="btn btn-xs btn-amber" onclick="devStepSeasonPhase(1)">▶ +Phase</button>
+                                <button type="button" class="btn btn-xs btn-amber" onclick="devShiftSeason(1)">⏩ +1 Ssn</button>
+                                <button type="button" class="btn btn-xs btn-danger" onclick="devResetSeasons()">↺ Reset S1</button>
+                            </div>
+                        </div>
+
+                        <div class="grid-3">
+                            <button type="button" class="btn btn-xs btn-danger" onclick="devResetAllScores()">↺ Reset Scores</button>
+                            <button type="button" class="btn btn-xs btn-danger" onclick="devDeleteAllNonDevAccounts()">🗑️ Delete Players</button>
+                            <button type="button" class="btn btn-xs btn-purge" onclick="devFactoryPurgeDatabase()">☢️ Purge All DB</button>
+                        </div>
+
+                        <div class="recessed-well stack-xs" style="padding:8px 9px;">
+                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+                                <div class="row">
+                                    <span class="mono" style="font-size:10px;font-weight:700;color:#cbd5e1;">👥 PILOTS</span>
+                                    <span id="devAccCountBadge" class="badge mono">0</span>
+                                </div>
+                                <input type="text" id="devAccSearchInput" placeholder="Filter name / ID" style="width:150px;padding:3px 7px;font-size:10px;" oninput="renderDevAccountsList()">
+                            </div>
+                            <div id="devAccountsList" class="stack-xs modal-scroll" style="max-height:165px;"></div>
+                        </div>
+                        <div id="devConsoleFeedback" class="hidden mono badge-cyan" style="padding:5px 9px;border-radius:7px;font-size:10px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONFIRMATION MODAL -->
+    <div id="confirmModal" class="modal-backdrop" style="z-index:110;">
+        <div class="hardware-panel modal-card" style="max-width:380px;padding:16px;gap:12px;border-color:rgba(239,68,68,0.45);">
+            <div class="row-between">
+                <strong id="confirmModalTitle" style="font-size:13.5px;color:#fff;">Confirm Action</strong>
+                <span class="badge badge-red mono">⚠️ CONFIRM</span>
+            </div>
+            <div id="confirmModalBody" style="font-size:12px;color:#cbd5e1;line-height:1.45;white-space:pre-line;"></div>
+            <div class="row" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-sm" onclick="resolveConfirmModal(false)">Cancel</button>
+                <button type="button" id="confirmModalOkBtn" class="btn btn-sm btn-danger" onclick="resolveConfirmModal(true)">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD HEADER -->
+    <header class="hud-header">
+        <div class="hud-wrap">
+            <div class="hud-collapsible hardware-panel hud-pill">
+                <div class="row" style="gap:5px;">
+                    <span id="hudPilotDot" style="width:8px;height:8px;border-radius:50%;background:#34d399;flex-shrink:0;"></span>
+                    <span id="hudPilotCallsign" class="truncate" style="font-size:clamp(9.5px,1.15vmin,11px);font-weight:700;max-width:95px;">PILOT</span>
+                </div>
+                <span class="hud-chip mono"><strong id="hudScore" style="color:#34d399;">000000</strong></span>
+                <div class="hud-chip epoch-chip mono">
+                    <span id="hudEpoch" style="color:#7dd3fc;font-weight:700;">EP 1</span>
+                    <div class="epoch-prog-track"><div id="hudEpochProgFill" class="epoch-prog-fill" style="width:0%;"></div></div>
+                </div>
+                <span class="hud-chip mono" id="hudCombo" style="color:#fcd34d;font-weight:700;">1.0x</span>
+                <div id="hudHullChip" class="hud-chip row" style="gap:4px;">
+                    <span class="mono hide-sm" style="font-size:8.5px;color:var(--text-muted);">🛡️</span>
+                    <div class="hull-track"><div id="hudArmorBar" class="hull-fill" style="width:100%;"></div></div>
+                    <span id="hudArmorPct" class="mono" style="font-size:9.5px;font-weight:700;color:#34d399;">100%</span>
+                </div>
+            </div>
+
+            <div class="hud-collapsible hardware-panel hud-pill mono hud-center-pill">
+                <span id="hudBiomeName" class="truncate" style="color:#7dd3fc;font-weight:700;max-width:165px;">🌌 Cyber Void</span>
+                <span style="color:#334155;">|</span>
+                <span id="hudWarningBadge" class="badge badge-emerald" style="font-size:9px;">CLEAR</span>
+                <span class="hide-md" style="color:#334155;">|</span>
+                <span class="hide-md truncate" style="color:#fcd34d;max-width:155px;">👑 <strong id="hudLeaderMini">Unclaimed</strong></span>
+            </div>
+
+            <div class="row" style="pointer-events:auto;">
+                <div class="pc-only hud-collapsible hardware-panel hud-pill">
+                    <div class="hud-chip row" style="gap:5px;">
+                        <div class="eq-wrap"><span class="eq-bar eq-1 eq-paused"></span><span class="eq-bar eq-2 eq-paused"></span><span class="eq-bar eq-3 eq-paused"></span></div>
+                        <span id="hudOstShortLabel" class="mono" style="font-size:9px;color:#cbd5e1;">SYNTH</span>
+                    </div>
+                    <span id="pcHideUiHintBadge" class="hud-chip mono" style="font-size:9.5px;color:var(--text-muted);">[H] UI &bull; [ESC] Pause</span>
+                </div>
+                <div id="mobileTopRightPill" class="mobile-only hardware-panel hud-pill" style="padding:3.5px 5px;">
+                    <button type="button" id="mobilePauseBtn" class="btn btn-xs btn-sky" onclick="openSettingsModal('game')">⏸</button>
+                    <button type="button" id="mobileHideUiBtn" class="btn btn-xs" onclick="toggleGameHudVisibility()">👁️</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- LEFT RADAR & METERS -->
+    <div class="hud-collapsible hud-left-dock">
+        <div class="hardware-panel radar-panel">
+            <div class="radar-head mono">
+                <span class="radar-lbl">📡 RADAR</span>
+                <span id="hudSpeedKmh" class="radar-spd">90 km/h</span>
+            </div>
+            <div class="recessed-well radar-well">
+                <canvas id="miniRadarCanvas" width="80" height="80" style="width:100%;height:100%;display:block;"></canvas>
+            </div>
+        </div>
+        <div class="hardware-panel meter-panel mono">
+            <div id="hudNitroMeterBox" class="meter-box">
+                <div class="meter-head" style="color:#fcd34d;"><span>🔥 NITRO</span><span id="hudNitroPct">100%</span></div>
+                <div class="meter-track"><div id="hudNitroBar" class="meter-fill" style="background:#fbbf24;width:100%;"></div></div>
+            </div>
+            <div id="hudEmpMeterBox" class="meter-box">
+                <div class="meter-head" style="color:#7dd3fc;"><span>⚡ EMP</span><span id="hudEmpPct">READY</span></div>
+                <div class="meter-track"><div id="hudEmpBar" class="meter-fill" style="background:#38bdf8;width:100%;"></div></div>
+            </div>
+            <button type="button" id="hudDevRefillBtn" class="btn btn-xs btn-sky hidden" style="width:100%;margin-top:2px;font-size:8px;" onpointerdown="devRefillAllSystems()">⚡ MAX [R]</button>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="hud-footer">
+        <div id="mobileLeftTouchGroup" class="mobile-only hardware-panel touch-group">
+            <button type="button" class="touch-paddle" data-paddle="left">
+                <span style="font-size:clamp(14px,2.2vmin,18px);line-height:1;color:#7dd3fc;font-weight:900;">◀</span>
+                <span class="mono" style="font-size:8px;margin-top:2px;">LEFT</span>
+            </button>
+            <button type="button" class="touch-paddle" data-paddle="right">
+                <span style="font-size:clamp(14px,2.2vmin,18px);line-height:1;color:#7dd3fc;font-weight:900;">▶</span>
+                <span class="mono" style="font-size:8px;margin-top:2px;">RIGHT</span>
+            </button>
+        </div>
+
+        <div class="hud-collapsible hardware-panel lead-bar mono">
+            <span class="truncate">🎯 LEAD: <strong id="hudLeadName" style="color:#fff;">CLEAR</strong></span>
+            <span style="color:#334155;">|</span>
+            <span>⏱️ TTC: <strong id="hudLeadTtc" style="color:#34d399;">STABLE</strong></span>
+            <span class="hide-sm" style="color:#334155;">|</span>
+            <span class="hide-sm">📐 DGI: <strong id="hudLeadDgi" style="color:#7dd3fc;">0.00</strong></span>
+        </div>
+
+        <div id="mobileRightTouchGroup" class="mobile-only hardware-panel touch-group">
+            <button type="button" class="touch-paddle touch-paddle-brake" data-paddle="brake">
+                <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">🛑</span>
+                <span class="mono" style="font-size:8px;margin-top:2px;color:#fecaca;">BRAKE</span>
+            </button>
+            <button type="button" id="mobileNitroPaddle" class="touch-paddle touch-paddle-nitro" data-paddle="nitro">
+                <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">🔥</span>
+                <span class="mono" style="font-size:8px;margin-top:2px;color:#fde68a;">NITRO</span>
+            </button>
+            <button type="button" id="mobileEmpPaddle" class="touch-paddle touch-paddle-emp" data-paddle="emp">
+                <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">⚡</span>
+                <span class="mono" style="font-size:8px;margin-top:2px;color:#bae6fd;">EMP</span>
+            </button>
+        </div>
+    </footer>
+</div>
+</body>
+</html>
