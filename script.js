@@ -347,7 +347,13 @@ function handleColorHexInput(rawVal) {
     });
 })();
 
-buildGarageUI()
+function buildGarageUI() {
+    const acc = RS.state.activeAccount, cust = acc ? acc.custom : DEFAULT_VEHICLE_CUST;
+    const nb = document.getElementById('garageNitroPreviewBtn');
+    if (nb) { nb.innerText = ui.garageNitroPreviewOn ? '🔥 Nitro: ON' : '🔥 Nitro: OFF'; nb.className = ui.garageNitroPreviewOn ? 'btn btn-xs btn-amber' : 'btn btn-xs'; }
+    ui.activeChannelHsl = hexToHsl(cust[ui.activeGarageChannel] || DEFAULT_VEHICLE_CUST[ui.activeGarageChannel]);
+    syncGarageColorStudioUI(true);
+
 
 function applyGaragePreset(k) {
     if (!RS.state.activeAccount || !GARAGE_PRESETS[k]) return;
