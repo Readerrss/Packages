@@ -971,16 +971,10 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     // 2.5D Sculpted Haunch Highlights & Rear Engine Deck Louvers
     tCtx.fillStyle = 'rgba(255,255,255,0.12)';
     tCtx.beginPath();
-    tCtx.moveTo(-shoulderHalfW * 0.88, shoulderY + 1);
-    tCtx.quadraticCurveTo(-L_HW * 0.72, fasciaTopY - 3, -L_HW * 0.44, fasciaTopY - 1);
-    tCtx.lineTo(-L_HW * 0.36, fasciaTopY - 4);
-    tCtx.quadraticCurveTo(-shoulderHalfW * 0.62, shoulderY - 3, -shoulderHalfW * 0.74, shoulderY + 1);
-    tCtx.closePath();
-    tCtx.moveTo(shoulderHalfW * 0.88, shoulderY + 1);
-    tCtx.quadraticCurveTo(L_HW * 0.72, fasciaTopY - 3, L_HW * 0.44, fasciaTopY - 1);
-    tCtx.lineTo(L_HW * 0.36, fasciaTopY - 4);
-    tCtx.quadraticCurveTo(shoulderHalfW * 0.62, shoulderY - 3, shoulderHalfW * 0.74, shoulderY + 1);
-    tCtx.closePath();
+    tCtx.moveTo(-shoulderHalfW * 0.88, shoulderY + 1); tCtx.quadraticCurveTo(-L_HW * 0.72, fasciaTopY - 3, -L_HW * 0.44, fasciaTopY - 1);
+    tCtx.lineTo(-L_HW * 0.36, fasciaTopY - 4); tCtx.quadraticCurveTo(-shoulderHalfW * 0.62, shoulderY - 3, -shoulderHalfW * 0.74, shoulderY + 1); tCtx.closePath();
+    tCtx.moveTo(shoulderHalfW * 0.88, shoulderY + 1); tCtx.quadraticCurveTo(L_HW * 0.72, fasciaTopY - 3, L_HW * 0.44, fasciaTopY - 1);
+    tCtx.lineTo(L_HW * 0.36, fasciaTopY - 4); tCtx.quadraticCurveTo(shoulderHalfW * 0.62, shoulderY - 3, shoulderHalfW * 0.74, shoulderY + 1); tCtx.closePath();
     tCtx.fill();
 
     // Glowing Rear Engine Louvers (2.5D depth deck between canopy and spoiler)
